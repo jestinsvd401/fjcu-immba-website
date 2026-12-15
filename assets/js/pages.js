@@ -109,6 +109,11 @@ function pageContent(page, lang) {
           </div>
         </div>
       </section>
+      <section class="campus-live">
+        <div class="container">
+          <div id="campus-live" class="live-board" aria-live="polite"></div>
+        </div>
+      </section>
       <section class="section home-news">
         <div class="container">
           <div class="section-header">

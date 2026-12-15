@@ -223,6 +223,7 @@ async function render() {
   if (typeof bindFacultyPage === "function") bindFacultyPage();
   if (typeof bindAlumniPage === "function") bindAlumniPage();
   if (page === "marketplace" && typeof mountMarketplace === "function") mountMarketplace();
+  if (page === "home" && typeof mountCampusLive === "function") mountCampusLive();
 }
 
 let brandFireStop = null;
