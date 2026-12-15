@@ -3690,12 +3690,38 @@ button.mk-signup {
 }
 
 .live-card {
+  position: relative;
   background: var(--white);
   border: 1px solid var(--line);
   border-top: 4px solid #f6ac00;
   box-shadow: var(--shadow);
   padding: 22px 24px 16px;
   min-width: 0;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .live-card:hover {
+    z-index: 1;
+    transform: translateY(-8px);
+    box-shadow: 0 28px 56px rgba(0, 81, 125, 0.2);
+    border-color: #00517d;
+    border-top-color: #f6ac00;
+  }
+
+  .live-card:last-child:hover {
+    border-top-color: #b71939;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-card {
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .live-card:hover {
+    transform: none;
+  }
 }
 
 .live-card:last-child {
