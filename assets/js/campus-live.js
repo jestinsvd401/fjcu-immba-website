@@ -151,12 +151,12 @@ function campusPaint() {
         </div>
       </div>
       <dl class="live-facts">
-        <div><dt>${t.liveFeels}</dt><dd>${campusNumber(weather.feels, 1)}°</dd></div>
+        <div><dt>${t.liveTemp}</dt><dd>${campusNumber(weather.temp, 1)}°</dd></div>
         <div><dt>${t.liveHumidity}</dt><dd>${Math.round(weather.humidity)}%</dd></div>
+        <div><dt>${t.liveFeels}</dt><dd>${campusNumber(weather.feels, 1)}°</dd></div>
         <div><dt>${t.liveWind}</dt><dd>${Math.round(weather.wind)} <small>km/h</small></dd></div>
-        <div><dt>${t.liveHigh} / ${t.liveLow}</dt><dd>${campusNumber(weather.high, 1)}° / ${campusNumber(weather.low, 1)}°</dd></div>
       </dl>`
-    : `<p class="live-status">${campusLive.weatherError ? t.liveWeatherError : t.liveLoading}${campusLive.weatherError ? ` <button type="button" class="live-retry" data-live-retry="weather">${t.liveRetry}</button>` : ""}</p>`;
+    : `<p class="live-status" role="${campusLive.weatherError ? "alert" : "status"}">${campusLive.weatherError ? t.liveWeatherError : t.liveWeatherLoading}${campusLive.weatherError ? ` <button type="button" class="live-retry" data-live-retry="weather">${t.liveRetry}</button>` : ""}</p>`;
   const rate = (code, perNtd) => {
     const foreign = 1 / perNtd;
     return `<div class="live-rate">

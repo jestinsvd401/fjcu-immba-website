@@ -3784,8 +3784,9 @@ button.mk-signup {
 }
 
 .live-facts dt {
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
   text-transform: uppercase;
   color: var(--muted);
 }
