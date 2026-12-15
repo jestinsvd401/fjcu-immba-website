@@ -394,7 +394,7 @@ function bindAuthForms() {
     });
     if (error) return showAuthError(error, t.error);
     const next = new URLSearchParams(location.search).get("next");
-    location.href = next === "marketplace" ? withLang("marketplace.html") : withLang("admin.html");
+    location.href = next === "marketplace" ? withLang("marketplace.html") : withLang("admin.html?tab=desk");
   });
   document.getElementById("auth-register-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();

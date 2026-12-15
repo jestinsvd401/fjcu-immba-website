@@ -4,6 +4,7 @@ function adminCopy(lang) {
     eyebrow: zh ? "後台" : "Back office",
     title: zh ? "公告管理" : "AdminNews",
     lead: zh ? "一則公告同時保存中文與英文。公開網站只顯示已發布項目。" : "One announcement holds Chinese and English in the same record. The public site shows published items only.",
+    tabDesk: zh ? "總覽" : "Overview",
     tabNews: zh ? "公告管理" : "News",
     tabFaculty: zh ? "師資管理" : "Faculty",
     tabAlumni: zh ? "校友管理" : "Alumni",
@@ -118,6 +119,7 @@ function adminTabs(lang, tab) {
   const t = adminCopy(lang);
   const access = `<a class="${tab === "access" ? "active" : ""}" href="${withLang("admin.html?tab=access")}">${t.tabAccess}</a>`;
   return `<nav class="admin-tabs" aria-label="${t.eyebrow}">
+    <a class="${tab === "desk" ? "active" : ""}" href="${withLang("admin.html?tab=desk")}">${t.tabDesk}</a>
     <a class="${tab === "news" ? "active" : ""}" href="${withLang("admin.html")}">${t.tabNews}</a>
     <a class="${tab === "faculty" ? "active" : ""}" href="${withLang("admin.html?tab=faculty")}">${t.tabFaculty}</a>
     <a class="${tab === "alumni" ? "active" : ""}" href="${withLang("admin.html?tab=alumni")}">${t.tabAlumni}</a>
@@ -240,6 +242,9 @@ function adminNewsPage(lang) {
 
 function adminPage(lang) {
   const tab = new URLSearchParams(location.search).get("tab") || "news";
+  if (tab === "desk" && typeof adminDeskPage === "function") {
+    return adminDeskPage(lang);
+  }
   if (tab === "access") {
     return adminAccessPage(lang);
   }
@@ -810,6 +815,11 @@ function bindAdmin() {
   const lang = getLang();
   const t = adminCopy(lang);
   const tab = new URLSearchParams(location.search).get("tab") || "news";
+  if (tab === "desk" && typeof renderAdminDesk === "function") {
+    renderAdminDesk();
+    bindAuthForms();
+    return;
+  }
   if (tab === "access") {
     renderAdminAccess();
     bindAuthForms();
