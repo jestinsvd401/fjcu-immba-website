@@ -1164,29 +1164,46 @@
     return String(name || "");
   }
 
+  function dashMonthName(key, index, points) {
+    const date = new Date(key + "-01T12:00:00+08:00");
+    const month = date.toLocaleString(zh() ? "zh-TW" : "en-US", { month: "short", timeZone: "Asia/Taipei" });
+    const year = key.slice(0, 4);
+    const previous = index > 0 ? points[index - 1].month.slice(0, 4) : "";
+    if (index === 0 || year !== previous) return zh() ? year + " " + month : month + " ’" + year.slice(2);
+    return month;
+  }
+
   function dashLine(points, title) {
     const width = 640;
-    const height = 240;
-    const pad = { l: 36, r: 12, t: 16, b: 32 };
+    const height = 260;
+    const pad = { l: 36, r: 16, t: 28, b: 42 };
     const max = Math.max(1, ...points.map((item) => item.orders));
+    const inner = height - pad.t - pad.b;
     const step = points.length > 1 ? (width - pad.l - pad.r) / (points.length - 1) : 0;
     const coords = points.map((item, index) => {
-      const x = pad.l + index * step;
-      const y = pad.t + (1 - item.orders / max) * (height - pad.t - pad.b);
-      return { x, y, item };
+      const x = points.length === 1 ? (pad.l + width - pad.r) / 2 : pad.l + index * step;
+      const y = pad.t + (1 - item.orders / max) * inner;
+      return { x, y, item, index };
     });
+    const base = height - pad.b;
     const line = coords.map((item) => item.x + "," + item.y).join(" ");
-    const area = coords.length ? pad.l + "," + (height - pad.b) + " " + line + " " + coords[coords.length - 1].x + "," + (height - pad.b) : "";
-    const labels = coords.filter((item, index) => points.length <= 6 || index === 0 || index === coords.length - 1 || index === Math.floor(coords.length / 2));
-    return `<figure class="desk-chart">
+    const area = coords.length ? pad.l + "," + base + " " + line + " " + coords[coords.length - 1].x + "," + base : "";
+    const mid = Math.round(max / 2);
+    return `<figure class="desk-chart mk-month-line">
       <figcaption>${esc(title)}</figcaption>
       <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}">
-        <line x1="${pad.l}" y1="${height - pad.b}" x2="${width - pad.r}" y2="${height - pad.b}" />
+        <line class="mk-axis" x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${base}" />
+        <line class="mk-axis" x1="${pad.l}" y1="${base}" x2="${width - pad.r}" y2="${base}" />
         <polygon points="${area}" />
         <polyline points="${line}" />
-        ${coords.map((item) => `<circle cx="${item.x}" cy="${item.y}" r="3.5"><title>${esc(item.item.month)}: ${item.item.orders}</title></circle>`).join("")}
-        ${labels.map((item) => `<text x="${item.x}" y="${height - 10}" text-anchor="middle">${esc(item.item.month.slice(2))}</text>`).join("")}
-        <text x="4" y="${pad.t + 8}">${max}</text>
+        ${coords.map((item) => `<g>
+          <circle cx="${item.x}" cy="${item.y}" r="4"><title>${esc(dashMonthName(item.item.month, item.index, points))}: ${item.item.orders}</title></circle>
+          <text class="mk-count" x="${item.x}" y="${item.y < pad.t + 16 ? item.y + 18 : item.y - 10}" text-anchor="middle">${item.item.orders}</text>
+          <text x="${item.x}" y="${height - 14}" text-anchor="middle">${esc(dashMonthName(item.item.month, item.index, points))}</text>
+        </g>`).join("")}
+        <text x="4" y="${pad.t + 4}">${max}</text>
+        ${mid > 0 && mid < max ? `<text x="4" y="${pad.t + inner / 2 + 4}">${mid}</text>` : ""}
+        <text x="4" y="${base}">0</text>
       </svg>
     </figure>`;
   }
@@ -1228,10 +1245,14 @@
 
   function dashBars(months, title) {
     const max = Math.max(1, ...months.map((item) => item.income));
-    return `<figure class="desk-chart">
+    return `<figure class="desk-chart mk-columns-chart">
       <figcaption>${esc(title)}</figcaption>
-      <div class="desk-bars" role="img" aria-label="${esc(title)}">
-        ${months.map((item) => `<div class="desk-bar"><span>${esc(item.month)}</span><span><b style="width:${item.income ? Math.max(8, (item.income / max) * 100) : 0}%"></b></span><strong>${esc(money(item.income))}</strong></div>`).join("")}
+      <div class="mk-columns" role="img" aria-label="${esc(title)}">
+        ${months.map((item, index) => `<div class="mk-column">
+          <strong>${esc(money(item.income))}</strong>
+          <span class="mk-column-plot"><b style="height:${item.income ? Math.max(8, (item.income / max) * 100) : 0}%"></b></span>
+          <em>${esc(dashMonthName(item.month, index, months))}</em>
+        </div>`).join("")}
       </div>
     </figure>`;
   }
