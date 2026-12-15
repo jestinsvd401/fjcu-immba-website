@@ -95,6 +95,8 @@ async function facultyRequest(path, options) {
       }
     }
     return { ok: res.ok, status: res.status, body };
+  } catch (err) {
+    return { ok: false, status: 0, body: null };
   } finally {
     clearTimeout(timer);
   }

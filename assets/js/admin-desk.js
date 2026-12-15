@@ -32,6 +32,7 @@ function deskCopy(lang) {
     alertClear: zh ? "目前沒有待核准的管理員申請。" : "No administrator requests are waiting.",
     alertLocked: zh ? "待核准的管理員佇列只開放給超級管理員。" : "The unapproved administrator queue is limited to the super admin.",
     alertError: zh ? "無法讀取註冊與核准資料。" : "Registered users and approvals could not be loaded.",
+    drawError: zh ? "總覽沒有完成繪製。請重新整理頁面。" : "The overview did not finish drawing. Refresh the page.",
     lineTitle: zh ? "註冊趨勢" : "Registrations",
     lineStaffTitle: zh ? "作業趨勢" : "Back-office activity",
     pieTitle: zh ? "註冊角色" : "Roles in this range",
@@ -365,29 +366,37 @@ async function renderAdminDesk() {
   if (!root) return;
   const lang = typeof getLang === "function" ? getLang() : "en";
   const t = deskCopy(lang);
-  if (typeof canEditContent !== "function" || !canEditContent()) {
-    root.innerHTML = `<p class="desk-alert is-locked" role="alert">${t.denied}</p>`;
-    return;
+  try {
+    if (typeof canEditContent !== "function" || !canEditContent()) {
+      root.innerHTML = `<p class="desk-alert is-locked" role="alert">${t.denied}</p>`;
+      return;
+    }
+    const range = deskRangeFromSearch(location.search);
+    const superAdmin = typeof isSuperAdmin === "function" && isSuperAdmin();
+    let profiles = [];
+    let profileError = false;
+    if (superAdmin && typeof listAdminProfiles === "function") {
+      const result = await listAdminProfiles();
+      profiles = result.records || [];
+      profileError = !!result.error;
+    }
+    let faculty = [];
+    if (typeof listFacultyRecords === "function") {
+      const facultyResult = await listFacultyRecords();
+      faculty = (facultyResult && facultyResult.records) || [];
+    }
+    const model = buildDeskModel({
+      profiles,
+      profileError,
+      superAdmin,
+      range,
+      news: typeof loadNewsRecords === "function" ? loadNewsRecords() : [],
+      faculty,
+      alumni: typeof loadAlumniRecords === "function" ? loadAlumniRecords() : [],
+      activity: typeof loadAlumniActivity === "function" ? loadAlumniActivity() : []
+    });
+    root.innerHTML = deskViewHtml(model, lang);
+  } catch (error) {
+    root.innerHTML = `<p class="desk-alert is-locked" role="alert">${t.drawError}</p>`;
   }
-  const range = deskRangeFromSearch(location.search);
-  const superAdmin = typeof isSuperAdmin === "function" && isSuperAdmin();
-  let profiles = [];
-  let profileError = false;
-  if (superAdmin && typeof listAdminProfiles === "function") {
-    const result = await listAdminProfiles();
-    profiles = result.records || [];
-    profileError = !!result.error;
-  }
-  const facultyResult = typeof listFacultyRecords === "function" ? await listFacultyRecords() : { records: [] };
-  const model = buildDeskModel({
-    profiles,
-    profileError,
-    superAdmin,
-    range,
-    news: typeof loadNewsRecords === "function" ? loadNewsRecords() : [],
-    faculty: facultyResult.records || [],
-    alumni: typeof loadAlumniRecords === "function" ? loadAlumniRecords() : [],
-    activity: typeof loadAlumniActivity === "function" ? loadAlumniActivity() : []
-  });
-  root.innerHTML = deskViewHtml(model, lang);
 }

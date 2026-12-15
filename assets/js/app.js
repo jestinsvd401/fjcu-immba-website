@@ -373,10 +373,28 @@ function bind() {
   });
 }
 
-window.addEventListener("hashchange", render);
-document.addEventListener("DOMContentLoaded", async () => {
-  if (typeof initAuth === "function" && (document.body.dataset.page === "admin" || document.body.dataset.page === "auth" || document.body.dataset.page === "marketplace")) {
-    await initAuth();
-  }
-  render();
+window.addEventListener("hashchange", () => {
+  render().catch(() => showBootFailure());
 });
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    if (typeof initAuth === "function" && (document.body.dataset.page === "admin" || document.body.dataset.page === "auth" || document.body.dataset.page === "marketplace")) {
+      await Promise.race([
+        initAuth(),
+        new Promise((resolve) => setTimeout(resolve, 8000))
+      ]);
+    }
+    await render();
+  } catch (error) {
+    showBootFailure();
+  }
+});
+
+function showBootFailure() {
+  const app = document.getElementById("app");
+  if (!app || app.querySelector(".header")) return;
+  const lang = typeof getLang === "function" ? getLang() : "en";
+  const message = lang === "zh" ? "這一頁沒有完成載入。" : "This page did not finish loading.";
+  const action = lang === "zh" ? "前往登入" : "Go to sign-in";
+  app.innerHTML = `<main class="section"><div class="container"><h1>${message}</h1><p><a class="btn btn-action" href="auth.html">${action}</a></p></div></main>`;
+}
