@@ -4232,6 +4232,26 @@ button.mk-signup {
   }
 }
 
+.mk-dash .desk-kpi {
+  text-decoration: none;
+}
+
+.mk-alerts {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 18px;
+}
+
+.mk-alert-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.mk-dash .desk-alert a {
+  color: #00517d;
+  font-weight: 600;
+}
+
 @media (max-width: 720px) {
   .desk-kpis,
   .desk-charts,

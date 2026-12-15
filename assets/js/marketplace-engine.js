@@ -1103,6 +1103,147 @@
     return { ok: true, user: userPublic(user), activeRole: "buyer" };
   }
 
+  function marketDay(value) {
+    if (value == null || value === "") return "";
+    const date = value instanceof Date || typeof value === "number" ? new Date(value) : null;
+    if (date) {
+      if (Number.isNaN(date.getTime())) return "";
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Taipei",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(date);
+    }
+    const text = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    const parsed = new Date(text);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(parsed);
+  }
+
+  function marketShift(day, days) {
+    const date = new Date(day + "T12:00:00+08:00");
+    date.setUTCDate(date.getUTCDate() + days);
+    return marketDay(date);
+  }
+
+  function marketRange(search, now) {
+    const params = new URLSearchParams(search || "");
+    const today = marketDay(now || Date.now());
+    const customFrom = marketDay(params.get("from"));
+    const customTo = marketDay(params.get("to"));
+    if (customFrom && customTo && customFrom <= customTo) {
+      return { key: "custom", start: customFrom, end: customTo, from: customFrom, to: customTo };
+    }
+    const allowed = ["7", "30", "90", "365", "all"];
+    const key = allowed.includes(params.get("range")) ? params.get("range") : "90";
+    if (key === "all") return { key, start: "2000-01-01", end: today, from: "", to: "" };
+    return { key, start: marketShift(today, 1 - Number(key)), end: today, from: "", to: "" };
+  }
+
+  function marketInRange(value, range) {
+    const day = marketDay(value);
+    return !!day && day >= range.start && day <= range.end;
+  }
+
+  function marketMonths(range) {
+    const months = [];
+    let year = Number(range.start.slice(0, 4));
+    let month = Number(range.start.slice(5, 7));
+    const endKey = range.end.slice(0, 7);
+    while (months.length < 240) {
+      const key = year + "-" + String(month).padStart(2, "0");
+      months.push(key);
+      if (key >= endKey) break;
+      month += 1;
+      if (month > 12) {
+        month = 1;
+        year += 1;
+      }
+    }
+    if (months.length > 18) return { months: months.slice(-18), clipped: true };
+    return { months, clipped: false };
+  }
+
+  function platformFee(order) {
+    const address = order && order.address;
+    const value = Number(address && address.serviceCharge);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function marketPerson(user) {
+    return !!(user && !user.removedAt && !user.platformOwner && !(user.roles || []).includes("admin"));
+  }
+
+  function marketDashboard(db, range, now) {
+    const moment = now || Date.now();
+    const users = (db && db.users) || [];
+    const products = (db && db.products) || [];
+    const orders = (db && db.orders) || [];
+    const activity = (db && db.activity) || [];
+    const placed = orders.filter((order) => marketInRange(order.createdAt, range));
+    const completed = orders.filter((order) => order.status === "completed" && marketInRange(order.completedAt || order.updatedAt, range));
+    const buyers = users.filter((user) => marketPerson(user) && (user.roles || []).includes("buyer") && marketInRange(user.createdAt, range));
+    const sellers = users.filter((user) => marketPerson(user) && (user.roles || []).includes("seller") && marketInRange(user.createdAt, range));
+    const monthWindow = marketMonths(range);
+    const byMonth = monthWindow.months.map((month) => {
+      const monthOrders = placed.filter((order) => marketDay(order.createdAt).slice(0, 7) === month);
+      return {
+        month,
+        orders: monthOrders.length,
+        income: monthOrders.reduce((sum, order) => sum + platformFee(order), 0)
+      };
+    });
+    const statusOrder = ["waiting_payment", "payment_confirmed", "ready_to_ship", "shipped", "completed"];
+    const pie = statusOrder.map((status) => ({
+      status,
+      value: placed.filter((order) => order.status === status).length
+    })).filter((item) => item.value > 0);
+    const pendingSellers = users
+      .filter((user) => marketPerson(user) && (user.roles || []).includes("seller") && user.sellerStatus === "pending")
+      .map((user) => ({ id: user.id, name: user.name, shopName: user.shopName || "" }));
+    const stockName = (product) => product.name || "";
+    const lowStock = products
+      .filter((product) => product.listingStatus === "active" && product.quantity > 0 && product.quantity <= LOW_STOCK)
+      .map((product) => ({ id: product.id, name: stockName(product), quantity: product.quantity }));
+    const outOfStock = products
+      .filter((product) => product.listingStatus === "active" && product.quantity <= 0)
+      .map((product) => ({ id: product.id, name: stockName(product), quantity: 0 }));
+    const abnormal = orders
+      .map((order) => ({ order, mark: attention(order, moment) }))
+      .filter((item) => item.mark.abnormal)
+      .map((item) => ({ id: item.order.id, flags: item.mark.flags }));
+    const resets = new Map();
+    activity.slice().sort((a, b) => String(a.at || "").localeCompare(String(b.at || ""))).forEach((entry) => {
+      const key = entry.actorName || entry.id;
+      if (entry.type === "password_reset_requested") resets.set(key, { name: entry.actorName || "" });
+      if (entry.type === "password_changed") resets.delete(key);
+    });
+    return {
+      range,
+      clipped: monthWindow.clipped,
+      buyers: buyers.length,
+      sellers: sellers.length,
+      placed: placed.length,
+      completed: completed.length,
+      income: placed.reduce((sum, order) => sum + platformFee(order), 0),
+      volume: placed.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+      months: byMonth,
+      pie,
+      pendingSellers,
+      lowStock,
+      outOfStock,
+      abnormal,
+      passwordResets: Array.from(resets.values())
+    };
+  }
+
   return {
     DEMO_PASSWORD,
     WEEK_MS,
@@ -1145,6 +1286,9 @@
     salesCsv,
     adminCsv,
     adminOrders,
+    marketDay,
+    marketRange,
+    marketDashboard,
     adminUsers,
     removeUser,
     applySeller

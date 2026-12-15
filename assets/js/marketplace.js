@@ -204,6 +204,7 @@
   }
   async function pull() {
     if (!window.MarketCloud) return load();
+    if (route()[0] === "admin" && !token()) await claimSuperAdmin(true);
     let state = await MarketCloud.load(token());
     if (!state || !Array.isArray(state.users)) throw new Error("load");
     if (!state.users.length) {
@@ -290,7 +291,7 @@
   }
   function deskFor(role) {
     if (role === "seller") return "/sell";
-    if (role === "admin") return "/admin";
+    if (role === "admin") return "/admin/dashboard";
     return "/";
   }
 
@@ -323,6 +324,7 @@
     }
     if (user && user.role === "admin") {
       const waiting = pendingSellers().length;
+      add("/admin/dashboard", zh() ? "總覽" : "Dashboard");
       add("/admin", zh() ? "全部交易" : "Transactions");
       add("/admin/applications", (zh() ? "賣家申請" : "Applications") + (waiting ? " " + waiting : ""));
       add("/admin/users", zh() ? "賣家與買家" : "Sellers & buyers");
@@ -1157,6 +1159,194 @@
     </section>`;
   }
 
+  function dashLabel(name) {
+    if (name && typeof name === "object") return pick(name);
+    return String(name || "");
+  }
+
+  function dashLine(points, title) {
+    const width = 640;
+    const height = 240;
+    const pad = { l: 36, r: 12, t: 16, b: 32 };
+    const max = Math.max(1, ...points.map((item) => item.orders));
+    const step = points.length > 1 ? (width - pad.l - pad.r) / (points.length - 1) : 0;
+    const coords = points.map((item, index) => {
+      const x = pad.l + index * step;
+      const y = pad.t + (1 - item.orders / max) * (height - pad.t - pad.b);
+      return { x, y, item };
+    });
+    const line = coords.map((item) => item.x + "," + item.y).join(" ");
+    const area = coords.length ? pad.l + "," + (height - pad.b) + " " + line + " " + coords[coords.length - 1].x + "," + (height - pad.b) : "";
+    const labels = coords.filter((item, index) => points.length <= 6 || index === 0 || index === coords.length - 1 || index === Math.floor(coords.length / 2));
+    return `<figure class="desk-chart">
+      <figcaption>${esc(title)}</figcaption>
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}">
+        <line x1="${pad.l}" y1="${height - pad.b}" x2="${width - pad.r}" y2="${height - pad.b}" />
+        <polygon points="${area}" />
+        <polyline points="${line}" />
+        ${coords.map((item) => `<circle cx="${item.x}" cy="${item.y}" r="3.5"><title>${esc(item.item.month)}: ${item.item.orders}</title></circle>`).join("")}
+        ${labels.map((item) => `<text x="${item.x}" y="${height - 10}" text-anchor="middle">${esc(item.item.month.slice(2))}</text>`).join("")}
+        <text x="4" y="${pad.t + 8}">${max}</text>
+      </svg>
+    </figure>`;
+  }
+
+  function dashPie(slices, title, empty) {
+    if (!slices.length) return `<figure class="desk-chart"><figcaption>${esc(title)}</figcaption><p class="mk-empty">${esc(empty)}</p></figure>`;
+    const colors = ["#b71939", "#00517d", "#f6ac00", "#4c2a6a", "#8e122c"];
+    const names = {
+      waiting_payment: zh() ? "等待確認付款" : "Waiting for payment",
+      payment_confirmed: zh() ? "已確認付款" : "Payment confirmed",
+      ready_to_ship: zh() ? "待出貨" : "Ready to ship",
+      shipped: zh() ? "已出貨" : "Shipped",
+      completed: zh() ? "交易完成" : "Completed"
+    };
+    const total = slices.reduce((sum, item) => sum + item.value, 0);
+    let angle = -Math.PI / 2;
+    const paths = slices.map((item, index) => {
+      const sweep = total ? (item.value / total) * Math.PI * 2 : 0;
+      const start = angle;
+      angle += sweep;
+      const color = colors[index % colors.length];
+      const label = names[item.status] || item.status;
+      if (slices.length === 1) return `<circle cx="80" cy="80" r="62" fill="${color}"><title>${esc(label)}: ${item.value}</title></circle>`;
+      const x1 = 80 + 62 * Math.cos(start);
+      const y1 = 80 + 62 * Math.sin(start);
+      const x2 = 80 + 62 * Math.cos(angle);
+      const y2 = 80 + 62 * Math.sin(angle);
+      const large = sweep > Math.PI ? 1 : 0;
+      return `<path d="M 80 80 L ${x1} ${y1} A 62 62 0 ${large} 1 ${x2} ${y2} Z" fill="${color}"><title>${esc(label)}: ${item.value}</title></path>`;
+    });
+    return `<figure class="desk-chart">
+      <figcaption>${esc(title)}</figcaption>
+      <div class="desk-pie">
+        <svg viewBox="0 0 160 160" role="img" aria-label="${esc(title)}">${paths.join("")}</svg>
+        <ul>${slices.map((item, index) => `<li><i style="background:${colors[index % colors.length]}"></i>${esc(names[item.status] || item.status)} <b>${item.value}</b></li>`).join("")}</ul>
+      </div>
+    </figure>`;
+  }
+
+  function dashBars(months, title) {
+    const max = Math.max(1, ...months.map((item) => item.income));
+    return `<figure class="desk-chart">
+      <figcaption>${esc(title)}</figcaption>
+      <div class="desk-bars" role="img" aria-label="${esc(title)}">
+        ${months.map((item) => `<div class="desk-bar"><span>${esc(item.month)}</span><span><b style="width:${item.income ? Math.max(8, (item.income / max) * 100) : 0}%"></b></span><strong>${esc(money(item.income))}</strong></div>`).join("")}
+      </div>
+    </figure>`;
+  }
+
+  function dashAlert(kind, title, body, href, label, items) {
+    const list = items && items.length
+      ? `<ul class="mk-alert-list">${items.slice(0, 4).map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
+      : "";
+    return `<article class="desk-alert${kind ? " " + kind : ""}" role="alert">
+      <strong>${esc(title)}</strong>
+      <span>${esc(body)}</span>
+      ${list}
+      ${href ? `<a href="${href}">${esc(label)}</a>` : ""}
+    </article>`;
+  }
+
+  function dashboardPage() {
+    const block = guard("admin");
+    if (block) return block;
+    const search = (location.hash.split("?")[1] || "");
+    const range = E.marketRange(search, Date.now());
+    const model = E.marketDashboard(db, range, Date.now());
+    const choices = [
+      ["7", zh() ? "7 日" : "7 days"],
+      ["30", zh() ? "30 日" : "30 days"],
+      ["90", zh() ? "90 日" : "90 days"],
+      ["365", zh() ? "12 個月" : "12 months"],
+      ["all", zh() ? "全部" : "All"]
+    ];
+    const alerts = [];
+    if (model.pendingSellers.length) {
+      alerts.push(dashAlert(
+        "",
+        zh() ? "賣家申請等待核准" : "Seller applications are waiting",
+        (zh() ? "還有 " : "") + model.pendingSellers.length + (zh() ? " 件申請尚未核准。核准前不能上架或出貨。" : " application" + (model.pendingSellers.length === 1 ? " is" : "s are") + " still unapproved. Listing and shipping stay closed until approval."),
+        "#/admin/applications?status=pending",
+        zh() ? "開啟申請" : "Open the applications",
+        model.pendingSellers.map((user) => user.name + (user.shopName ? " · " + user.shopName : ""))
+      ));
+    }
+    if (model.lowStock.length) {
+      alerts.push(dashAlert(
+        "",
+        zh() ? "庫存偏低" : "Stock is low",
+        (zh() ? "有 " : "") + model.lowStock.length + (zh() ? " 項上架商品剩下 5 件或更少。" : " active listing" + (model.lowStock.length === 1 ? " has" : "s have") + " 5 or fewer left."),
+        "#/admin/users",
+        zh() ? "查看賣家" : "Review sellers",
+        model.lowStock.map((product) => dashLabel(product.name) + " · " + product.quantity)
+      ));
+    }
+    if (model.outOfStock.length) {
+      alerts.push(dashAlert(
+        "",
+        zh() ? "已無庫存" : "Listings are out of stock",
+        (zh() ? "有 " : "") + model.outOfStock.length + (zh() ? " 項上架商品已無可售數量。" : " active listing" + (model.outOfStock.length === 1 ? " has" : "s have") + " nothing left to sell."),
+        "#/admin/users",
+        zh() ? "查看賣家" : "Review sellers",
+        model.outOfStock.map((product) => dashLabel(product.name))
+      ));
+    }
+    if (model.abnormal.length) {
+      alerts.push(dashAlert(
+        "",
+        zh() ? "交易需要留意" : "Transactions need attention",
+        (zh() ? "有 " : "") + model.abnormal.length + (zh() ? " 筆交易付款超過一週，或出貨後尚未結案。" : " transaction" + (model.abnormal.length === 1 ? " has" : "s have") + " waited more than a week for payment or for the buyer to close a shipment."),
+        "#/admin?attention=abnormal",
+        zh() ? "打開這些交易" : "Open those transactions",
+        model.abnormal.map((order) => order.id)
+      ));
+    }
+    if (model.passwordResets.length) {
+      alerts.push(dashAlert(
+        "",
+        zh() ? "密碼重設尚未完成" : "Password resets are unfinished",
+        (zh() ? "有 " : "") + model.passwordResets.length + (zh() ? " 次重設已提出，尚未完成變更。" : " reset request" + (model.passwordResets.length === 1 ? " is" : "s are") + " still waiting for the new password."),
+        "#/admin/activity",
+        zh() ? "打開活動紀錄" : "Open the activity log",
+        model.passwordResets.map((entry) => entry.name).filter(Boolean)
+      ));
+    }
+    const alertBlock = alerts.length
+      ? `<div class="mk-alerts">${alerts.join("")}</div>`
+      : `<div class="mk-alerts">${dashAlert("is-clear", zh() ? "目前沒有需要立即處理的事項" : "Nothing needs immediate action", zh() ? "沒有待核准的賣家申請，也沒有偏低或售罄的庫存。" : "No seller application is waiting, and no listing is low or out of stock.", "", "", null)}</div>`;
+    return `${chrome()}${banner()}<section class="mk-sheet mk-dash">
+      <p class="mk-kicker">${zh() ? "平台管理員" : "Platform admin"}</p>
+      <h2>${zh() ? "市集總覽" : "Marketplace dashboard"}</h2>
+      <p class="mk-lead">${zh() ? "註冊買家、完成訂單與平台收入跟著所選日期。圓餅圖是訂單狀態，折線是每月訂單，長條是每月平台服務費。" : "Registered buyers, completed orders, and platform income follow the selected dates. The pie is order status, the line is orders per month, and the bars are monthly platform income."}</p>
+      <form class="desk-range" data-action="dash-range">
+        <div class="desk-presets" role="group" aria-label="${zh() ? "日期區間" : "Date range"}">
+          ${choices.map(([key, label]) => `<a class="${range.key === key ? "on" : ""}" href="#/admin/dashboard?range=${key}">${label}</a>`).join("")}
+        </div>
+        <label>${zh() ? "從" : "From"}<input type="date" name="from" value="${esc(range.from)}" required></label>
+        <label>${zh() ? "到" : "To"}<input type="date" name="to" value="${esc(range.to)}" required></label>
+        <button class="mk-btn" type="submit">${zh() ? "套用區間" : "Apply range"}</button>
+      </form>
+      <p class="desk-note">${zh()
+        ? `目前區間 ${range.start} 到 ${range.end}。數字和三張圖跟著這個區間。提醒是現在仍要處理的事項。平台收入是每筆訂單的服務費。`
+        : `Showing ${range.start} through ${range.end}. The figures and the three charts follow this range. Alerts are what still needs action. Platform income is the service charge on each order.`}${model.clipped ? (zh() ? " 圖表顯示區間內最近 18 個月。" : " The charts show the latest 18 months in the range.") : ""}</p>
+      ${alertBlock}
+      <div class="desk-kpis">
+        <a class="desk-kpi" href="#/admin/users"><span>${zh() ? "註冊買家" : "Registered buyers"}</span><strong>${model.buyers}</strong><small>${zh() ? "此區間註冊" : "Registered in this range"}</small></a>
+        <a class="desk-kpi" href="#/admin/users"><span>${zh() ? "註冊賣家" : "Registered sellers"}</span><strong>${model.sellers}</strong><small>${zh() ? "此區間註冊" : "Registered in this range"}</small></a>
+        <a class="desk-kpi" href="#/admin"><span>${zh() ? "訂單" : "Orders placed"}</span><strong>${model.placed}</strong><small>${zh() ? "此區間送出" : "Placed in this range"}</small></a>
+        <a class="desk-kpi" href="#/admin?status=completed"><span>${zh() ? "完成訂單" : "Completed orders"}</span><strong>${model.completed}</strong><small>${zh() ? "此區間完成" : "Completed in this range"}</small></a>
+        <a class="desk-kpi" href="#/admin"><span>${zh() ? "平台收入" : "Platform income"}</span><strong>${esc(money(model.income))}</strong><small>${zh() ? "此區間服務費" : "Service charges in this range"}</small></a>
+        <a class="desk-kpi" href="#/admin"><span>${zh() ? "交易金額" : "Order volume"}</span><strong>${esc(money(model.volume))}</strong><small>${zh() ? "此區間訂單合計" : "Order totals in this range"}</small></a>
+      </div>
+      <div class="desk-charts">
+        ${dashLine(model.months, zh() ? "每月訂單" : "Orders per month")}
+        ${dashPie(model.pie, zh() ? "訂單狀態" : "Order status", zh() ? "這個區間沒有訂單。" : "No orders fall in this range.")}
+        ${dashBars(model.months, zh() ? "每月平台收入" : "Monthly platform income")}
+      </div>
+    </section>`;
+  }
+
   function adminPage() {
     const block = guard("admin");
     if (block) return block;
@@ -1565,6 +1755,7 @@
       if (parts[1] === "sales") return salesPage();
     }
     if (head === "admin") {
+      if (parts[1] === "dashboard") return dashboardPage();
       if (parts[1] === "users") return parts[2] ? personPage(parts[2]) : usersPage();
       if (parts[1] === "applications") return applicationsPage();
       if (parts[1] === "activity") return activityPage();
@@ -1698,7 +1889,7 @@
         if (result.token) sessionStorage.setItem(TOKEN, result.token);
         db = await pull();
         flash = zh() ? "示範市集已還原。" : "Sample floor restored.";
-        go("/admin");
+        go("/admin/dashboard");
         return;
       }
       if (action === "super") {
@@ -1707,7 +1898,7 @@
         if (!claimed) return fail({ error: "admin_only" });
         db = await pull();
         flash = zh() ? "已進入超級管理員工作台。" : "Opened the super admin desk.";
-        go("/admin");
+        go("/admin/dashboard");
         return;
       }
       if (action === "demo") {
@@ -1994,6 +2185,16 @@
         if (from) params.set("from", from);
         if (to) params.set("to", to);
         go("/admin" + (params.toString() ? "?" + params.toString() : ""));
+      }
+      if (action === "dash-range") {
+        const from = String(data.get("from") || "");
+        const to = String(data.get("to") || "");
+        if (!from || !to || from > to) {
+          flash = zh() ? "請選擇開始日期，並讓結束日期不早於開始日期。" : "Choose a start date, and keep the end date on or after it.";
+          renderMarket();
+          return;
+        }
+        go("/admin/dashboard?from=" + encodeURIComponent(from) + "&to=" + encodeURIComponent(to));
       }
     });
   }
