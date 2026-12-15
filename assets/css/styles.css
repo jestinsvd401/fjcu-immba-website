@@ -3947,6 +3947,7 @@ button.mk-signup {
 }
 
 .desk-presets a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   padding: 0 14px;
@@ -3954,6 +3955,22 @@ button.mk-signup {
   background: var(--white);
   color: #00517d;
   font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.22s ease, background 0.22s ease, color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.desk-presets a::after,
+.mk-dash .desk-range .mk-btn::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 6px;
+  height: 2px;
+  background: #f6ac00;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.22s ease;
 }
 
 .desk-presets a.on {
@@ -3962,11 +3979,16 @@ button.mk-signup {
   color: #fff;
 }
 
+.desk-presets a.on::after {
+  transform: scaleX(1);
+}
+
 .desk-range label {
   display: grid;
   gap: 4px;
   color: var(--muted);
   font-size: 0.78rem;
+  transition: color 0.2s ease;
 }
 
 .desk-range input {
@@ -3975,6 +3997,12 @@ button.mk-signup {
   background: var(--white);
   color: var(--ink);
   padding: 0 10px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mk-dash .desk-range .mk-btn {
+  position: relative;
+  transition: transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
 }
 
 .desk-note {
@@ -4079,6 +4107,7 @@ button.mk-signup {
   border: 1px solid var(--line);
   border-top: 4px solid #00517d;
   box-shadow: var(--shadow);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .desk-chart figcaption {
@@ -4090,6 +4119,9 @@ button.mk-signup {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #b71939;
+  text-decoration-color: #f6ac00;
+  text-underline-offset: 5px;
+  transition: color 0.2s ease;
 }
 
 .desk-chart svg {
@@ -4143,7 +4175,18 @@ button.mk-signup {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 3px 6px;
+  border-radius: 8px;
   color: var(--ink-soft);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.desk-pie path,
+.desk-pie svg > circle,
+.mk-month-line svg circle,
+.mk-column,
+.mk-column-plot b {
+  transition: opacity 0.2s ease, transform 0.2s ease, filter 0.2s ease;
 }
 
 .desk-pie i {
@@ -4221,6 +4264,103 @@ button.mk-signup {
   .mk-dash .mk-alert-card.is-clear:hover .mk-alert-icon {
     background: #00517d;
   }
+
+  .desk-presets a:hover {
+    transform: translateY(-3px);
+    border-color: #00517d;
+    color: #b71939;
+    box-shadow: 0 10px 22px rgba(0, 81, 125, 0.16);
+  }
+
+  .desk-presets a:hover::after,
+  .mk-dash .desk-range .mk-btn:hover::after {
+    transform: scaleX(1);
+  }
+
+  .desk-presets a.on:hover {
+    background: #003e61;
+    color: #fff;
+  }
+
+  .desk-range label:hover {
+    color: #b71939;
+  }
+
+  .desk-range input:hover,
+  .desk-range input:focus-visible {
+    border-color: #00517d;
+    box-shadow: inset 0 -2px 0 #f6ac00;
+    outline: none;
+  }
+
+  .mk-dash .desk-range .mk-btn:hover {
+    background: #8e122c;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 24px rgba(183, 25, 57, 0.28);
+  }
+
+  .desk-chart:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 28px 56px rgba(0, 81, 125, 0.2);
+    border-color: #00517d;
+  }
+
+  .desk-chart:hover figcaption {
+    color: #8e122c;
+    text-decoration: underline;
+  }
+
+  .mk-column:hover {
+    transform: translateY(-4px);
+  }
+
+  .mk-column:hover em {
+    color: #b71939;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: #f6ac00;
+  }
+
+  .mk-column:hover .mk-column-plot b {
+    filter: brightness(1.15);
+  }
+
+  .desk-pie svg:hover path,
+  .desk-pie svg:hover > circle {
+    opacity: 0.42;
+  }
+
+  .desk-pie svg:hover path:hover,
+  .desk-pie svg:hover > circle:hover {
+    opacity: 1;
+  }
+
+  .desk-pie li:hover {
+    background: #f4f8fb;
+    color: #b71939;
+  }
+
+  .desk-pie li:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: #f6ac00;
+  }
+
+  .mk-month-line svg g:hover circle {
+    stroke: #f6ac00;
+    stroke-width: 6;
+  }
+
+  .mk-month-line svg g:hover text {
+    fill: #b71939;
+  }
+
+  .mk-dash .desk-alert a:hover {
+    color: #b71939;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: #f6ac00;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4231,6 +4371,10 @@ button.mk-signup {
 
   .desk-kpi:hover,
   .desk-alert:hover,
+  .desk-chart:hover,
+  .desk-presets a:hover,
+  .mk-column:hover,
+  .mk-dash .desk-range .mk-btn:hover,
   .mk-dash .mk-kpi:hover .mk-kpi-icon,
   .mk-dash .mk-alert-card:hover .mk-alert-icon {
     transform: none;
