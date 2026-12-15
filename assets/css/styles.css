@@ -4209,6 +4209,18 @@ button.mk-signup {
   .desk-alert:hover {
     border-left-color: #b71939;
   }
+
+  .mk-dash .mk-kpi:hover .mk-kpi-icon,
+  .mk-dash .mk-alert-card:hover .mk-alert-icon {
+    transform: translateY(-4px) scale(1.08);
+    background: #00517d;
+    color: #fff;
+    box-shadow: 0 12px 22px rgba(0, 81, 125, 0.28);
+  }
+
+  .mk-dash .mk-alert-card.is-clear:hover .mk-alert-icon {
+    background: #00517d;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4218,7 +4230,9 @@ button.mk-signup {
   }
 
   .desk-kpi:hover,
-  .desk-alert:hover {
+  .desk-alert:hover,
+  .mk-dash .mk-kpi:hover .mk-kpi-icon,
+  .mk-dash .mk-alert-card:hover .mk-alert-icon {
     transform: none;
   }
 }
@@ -4238,10 +4252,87 @@ button.mk-signup {
   text-decoration: none;
 }
 
+.mk-dash .mk-kpi {
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "label icon"
+    "value value"
+    "hint hint";
+  align-items: start;
+}
+
+.mk-dash .mk-kpi .mk-kpi-icon { grid-area: icon; }
+.mk-dash .mk-kpi > span { grid-area: label; align-self: center; }
+.mk-dash .mk-kpi > strong { grid-area: value; }
+.mk-dash .mk-kpi > small { grid-area: hint; }
+
+.mk-kpi-icon,
+.mk-alert-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #f4f8fb;
+  color: #00517d;
+  transition: transform 0.22s ease, background 0.22s ease, color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.mk-kpi-icon svg,
+.mk-alert-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mk-alert-board {
+  margin: 6px 0 22px;
+  padding: 18px 18px 16px;
+  background:
+    linear-gradient(180deg, rgba(183, 25, 57, 0.08), rgba(183, 25, 57, 0) 72px),
+    var(--white);
+  border: 1px solid rgba(183, 25, 57, 0.18);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.mk-alert-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #6d1024;
+}
+
+.mk-alert-head p:last-child {
+  max-width: 62ch;
+  margin: 6px 0 14px;
+  color: var(--ink-soft);
+}
+
 .mk-alerts {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin: 4px 0 18px;
+  margin: 0;
+}
+
+.mk-dash .mk-alert-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: start;
+  margin: 0;
+  border-radius: 14px;
+}
+
+.mk-dash .mk-alert-card strong {
+  display: block;
+}
+
+.mk-dash .mk-alert-card a {
+  display: inline-flex;
+  margin-top: 8px;
 }
 
 .mk-alert-list {
@@ -4319,7 +4410,8 @@ button.mk-signup {
   .desk-kpis,
   .desk-charts,
   .desk-pie,
-  .desk-bar {
+  .desk-bar,
+  .mk-alerts {
     grid-template-columns: 1fr;
   }
 
